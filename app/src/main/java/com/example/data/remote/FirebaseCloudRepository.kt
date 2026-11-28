@@ -9,6 +9,8 @@ import com.example.data.local.ProjectDao
 import com.example.data.local.ProjectEntity
 import com.example.data.local.SubtitleChapterDao
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -25,7 +27,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class FirebaseCloudRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?,
     private val projectDao: ProjectDao,
     private val subtitleChapterDao: SubtitleChapterDao
 ) {
@@ -34,25 +37,41 @@ class FirebaseCloudRepository(
         projectDao: ProjectDao,
         subtitleChapterDao: SubtitleChapterDao
     ) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        db = if (FirebaseApp.getApps(context.applicationContext).isNotEmpty()) {
+            runCatching {
+                FirebaseFirestore.getInstance(
+                    context.applicationContext.getString(R.string.firestore_database_id)
+                )
+            }.getOrNull()
+        } else null,
+        auth = if (FirebaseApp.getApps(context.applicationContext).isNotEmpty()) {
+            runCatching { Firebase.auth }.getOrNull()
+        } else null,
         projectDao = projectDao,
         subtitleChapterDao = subtitleChapterDao
     )
 
-    private val auth = Firebase.auth
+    private fun requireDb(): FirebaseFirestore {
+        return db ?: throw IllegalStateException(
+            "Firebase Cloud Sync is unavailable because google-services.json was not bundled in this build."
+        )
+    }
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+        return auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("User must sign in with Google before accessing Cloud Sync.")
     }
 
     fun observeCloudProjects(): Flow<List<CloudProject>> = flow {
-        val uid = requireUserId()
+        val firestore = db
+        val uid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+        if (firestore == null || uid == null) {
+            emit(emptyList())
+            return@flow
+        }
         val path = "users/$uid/projects"
         emitAll(
-            db.collection("users").document(uid).collection("projects")
+            firestore.collection("users").document(uid).collection("projects")
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -76,10 +95,15 @@ class FirebaseCloudRepository(
     }
 
     fun observeBackupSnapshots(): Flow<List<CloudBackupSnapshot>> = flow {
-        val uid = requireUserId()
+        val firestore = db
+        val uid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+        if (firestore == null || uid == null) {
+            emit(emptyList())
+            return@flow
+        }
         val path = "users/$uid/backups"
         emitAll(
-            db.collection("users").document(uid).collection("backups")
+            firestore.collection("users").document(uid).collection("backups")
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -103,10 +127,15 @@ class FirebaseCloudRepository(
     }
 
     fun observePublishRecords(): Flow<List<PublishRecord>> = flow {
-        val uid = requireUserId()
+        val firestore = db
+        val uid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
+        if (firestore == null || uid == null) {
+            emit(emptyList())
+            return@flow
+        }
         val path = "users/$uid/publishRecords"
         emitAll(
-            db.collection("users").document(uid).collection("publishRecords")
+            firestore.collection("users").document(uid).collection("publishRecords")
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -131,13 +160,14 @@ class FirebaseCloudRepository(
 
     suspend fun syncProjectToCloud(project: ProjectEntity): Result<Unit> {
         val safeId = PublishRecord.sanitizeId(project.id)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/projects/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/projects/$safeId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val subCount = subtitleChapterDao.countSubtitles(project.id)
             val chapCount = subtitleChapterDao.countChapters(project.id)
             val cloudModel = CloudProject.fromLocal(project, uid, subCount, chapCount)
-            val docRef = db.collection("users").document(uid).collection("projects").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("projects").document(safeId)
             docPath = docRef.path
             val existingSnap = docRef.get().await()
             if (existingSnap.exists()) {
@@ -157,10 +187,11 @@ class FirebaseCloudRepository(
 
     suspend fun deleteCloudProject(projectId: String): Result<Unit> {
         val safeId = PublishRecord.sanitizeId(projectId)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/projects/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/projects/$safeId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("projects").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("projects").document(safeId)
             docPath = docRef.path
             docRef.delete().await()
             Result.success(Unit)
@@ -173,8 +204,9 @@ class FirebaseCloudRepository(
     }
 
     suspend fun backupAllLocalProjects(label: String): Result<Int> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/backups"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/backups"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val localProjects = projectDao.getAllProjectsOnce()
             var syncedCount = 0
@@ -187,7 +219,7 @@ class FirebaseCloudRepository(
                 }
             }
             val backupId = "bkp_${System.currentTimeMillis()}"
-            val docRef = db.collection("users").document(uid).collection("backups").document(backupId)
+            val docRef = firestore.collection("users").document(uid).collection("backups").document(backupId)
             docPath = docRef.path
             val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(80)
             val snapshot = CloudBackupSnapshot(
@@ -208,10 +240,11 @@ class FirebaseCloudRepository(
     }
 
     suspend fun restoreProjectsFromCloud(): Result<Int> {
-        val path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/projects"
+        val path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/projects"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val snap = db.collection("users").document(uid).collection("projects").get().await()
+            val snap = firestore.collection("users").document(uid).collection("projects").get().await()
             val cloudProjects = snap.toObjects(
                 CloudProject::class.java,
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
@@ -230,10 +263,11 @@ class FirebaseCloudRepository(
 
     suspend fun savePublishRecord(record: PublishRecord): Result<String> {
         val recordId = "pub_${System.currentTimeMillis()}"
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/publishRecords/$recordId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/publishRecords/$recordId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("publishRecords").document(recordId)
+            val docRef = firestore.collection("users").document(uid).collection("publishRecords").document(recordId)
             docPath = docRef.path
             docRef.set(record.toCreateMap(uid)).await()
             Result.success(recordId)
@@ -247,10 +281,11 @@ class FirebaseCloudRepository(
 
     suspend fun markPublishRecordShared(recordId: String): Result<Unit> {
         val safeId = PublishRecord.sanitizeId(recordId)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/publishRecords/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/publishRecords/$safeId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("publishRecords").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("publishRecords").document(safeId)
             docPath = docRef.path
             docRef.update(
                 mapOf(

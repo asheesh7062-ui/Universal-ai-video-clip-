@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +80,9 @@ fun HomeScreen(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val projects by projectsViewModel.localProjects.collectAsStateWithLifecycle()
-    val userDisplayName = Firebase.auth.currentUser?.displayName?.split(" ")?.firstOrNull() ?: "Creator"
+    val userDisplayName = remember {
+        runCatching { Firebase.auth.currentUser?.displayName?.split(" ")?.firstOrNull() }.getOrNull()
+    } ?: "Creator"
 
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()

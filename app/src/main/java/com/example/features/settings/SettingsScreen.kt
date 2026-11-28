@@ -66,7 +66,7 @@ fun SettingsScreen(
     val settings by projectsViewModel.settings.collectAsStateWithLifecycle()
     val cacheBytes by projectsViewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val statusMsg by projectsViewModel.settingsMessage.collectAsStateWithLifecycle()
-    val currentUser = Firebase.auth.currentUser
+    val currentUser = remember { runCatching { Firebase.auth.currentUser }.getOrNull() }
 
     LaunchedEffect(Unit) {
         projectsViewModel.refreshCacheSize()
