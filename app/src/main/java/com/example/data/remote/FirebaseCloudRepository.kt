@@ -39,9 +39,10 @@ class FirebaseCloudRepository(
     ) : this(
         db = if (FirebaseApp.getApps(context.applicationContext).isNotEmpty()) {
             runCatching {
-                FirebaseFirestore.getInstance(
-                    context.applicationContext.getString(R.string.firestore_database_id)
-                )
+                val appCtx = context.applicationContext
+                val dbResId = appCtx.resources.getIdentifier("firestore_database_id", "string", appCtx.packageName)
+                val dbId = if (dbResId != 0) appCtx.getString(dbResId).takeIf { it.isNotBlank() } else null
+                if (dbId != null) FirebaseFirestore.getInstance(dbId) else FirebaseFirestore.getInstance()
             }.getOrNull()
         } else null,
         auth = if (FirebaseApp.getApps(context.applicationContext).isNotEmpty()) {
