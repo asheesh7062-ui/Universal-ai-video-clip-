@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidCloudProject(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.mode is string && data.mode in ['MANUAL', 'AUTO', 'GAMING', 'TEXT_TO_VIDEO', 'VOICE_STUDIO'] &&
+             data.aspectRatio is string && data.aspectRatio in ['16:9', '9:16', '1:1', '4:5'] &&
+             data.resolution is string && data.resolution in ['720p', '1080p', '4K'] &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 7200000 &&
+             data.trimStartMs is int && data.trimStartMs >= 0 && data.trimStartMs <= 7200000 &&
+             data.trimEndMs is int && data.trimEndMs >= 0 && data.trimEndMs <= 7200000 &&
+             data.filterPreset is string && data.filterPreset.size() <= 40 &&
+             data.transitionPreset is string && data.transitionPreset.size() <= 40 &&
+             data.brightness is number && data.brightness >= -1.0 && data.brightness <= 1.0 &&
+             data.contrast is number && data.contrast >= 0.5 && data.contrast <= 2.0 &&
+             data.saturation is number && data.saturation >= 0.0 && data.saturation <= 2.0 &&
+             data.subtitleCount is int && data.subtitleCount >= 0 && data.subtitleCount <= 500 &&
+             data.chapterCount is int && data.chapterCount >= 0 && data.chapterCount <= 100 &&
+             (!('overlayText' in data) || data.overlayText == null || (data.overlayText is string && data.overlayText.size() <= 300)) &&
+             (!('musicTrackName' in data) || data.musicTrackName == null || (data.musicTrackName is string && data.musicTrackName.size() <= 100)) &&
+             (!('sourceMediaUri' in data) || data.sourceMediaUri == null || (data.sourceMediaUri is string && data.sourceMediaUri.size() <= 1000)) &&
+             (!('exportedFilePath' in data) || data.exportedFilePath == null || (data.exportedFilePath is string && data.exportedFilePath.size() <= 1000)) &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudBackup(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+             data.projectCount is int && data.projectCount >= 0 && data.projectCount <= 500 &&
+             data.totalDurationMs is int && data.totalDurationMs >= 0 && data.totalDurationMs <= 86400000 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublishRecord(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.projectId is string && isValidId(data.projectId) &&
+             data.platform is string && data.platform in ['YOUTUBE', 'YOUTUBE_SHORTS', 'FACEBOOK', 'FACEBOOK_REELS'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.hashtags is list && data.hashtags.size() <= 15 &&
+             (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+             data.visibility is string && data.visibility in ['PUBLIC', 'UNLISTED', 'PRIVATE'] &&
+             data.publishStatus is string && data.publishStatus in ['DRAFT', 'READY', 'SHARED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'mode', 'aspectRatio', 'resolution',
+                         'durationMs', 'trimStartMs', 'trimEndMs', 'filterPreset',
+                         'transitionPreset', 'brightness', 'contrast', 'saturation',
+                         'subtitleCount', 'chapterCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'mode', 'aspectRatio', 'resolution',
+                         'durationMs', 'trimStartMs', 'trimEndMs', 'filterPreset',
+                         'transitionPreset', 'brightness', 'contrast', 'saturation',
+                         'overlayText', 'musicTrackName', 'sourceMediaUri',
+                         'exportedFilePath', 'subtitleCount', 'chapterCount',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudProject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       isValidCloudProject(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'mode', 'aspectRatio', 'resolution',
+                         'durationMs', 'trimStartMs', 'trimEndMs', 'filterPreset',
+                         'transitionPreset', 'brightness', 'contrast', 'saturation',
+                         'overlayText', 'musicTrackName', 'sourceMediaUri',
+                         'exportedFilePath', 'subtitleCount', 'chapterCount',
+                         'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow get: if isOwner(userId) && isValidId(backupId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'label', 'projectCount', 'totalDurationMs',
+                         'deviceName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'label', 'projectCount', 'totalDurationMs',
+                         'deviceName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudBackup(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       isValidCloudBackup(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'label', 'projectCount', 'totalDurationMs', 'deviceName', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(backupId);
+    }
+
+    match /users/{userId}/publishRecords/{recordId} {
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'projectId', 'platform', 'title', 'description',
+                         'hashtags', 'visibility', 'publishStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'projectId', 'platform', 'title', 'description',
+                         'hashtags', 'visibility', 'publishStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPublishRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidPublishRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().projectId == existing().projectId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().publishStatus != 'SHARED' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'platform', 'title', 'description', 'hashtags',
+                         'visibility', 'publishStatus', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+  }
+}

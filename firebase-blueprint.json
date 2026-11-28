@@ -1,0 +1,247 @@
+{
+  "entities": {
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "Cloud-synced video editing project metadata owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the project owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title (1-120 chars)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["MANUAL", "AUTO", "GAMING", "TEXT_TO_VIDEO", "VOICE_STUDIO"],
+          "description": "Editing workflow mode."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "9:16", "1:1", "4:5"],
+          "description": "Canvas aspect ratio."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": ["720p", "1080p", "4K"],
+          "description": "Target export resolution."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Total clip duration in milliseconds."
+        },
+        "trimStartMs": {
+          "type": "integer",
+          "description": "Trim start offset in milliseconds."
+        },
+        "trimEndMs": {
+          "type": "integer",
+          "description": "Trim end offset in milliseconds."
+        },
+        "filterPreset": {
+          "type": "string",
+          "description": "Selected visual filter preset name."
+        },
+        "transitionPreset": {
+          "type": "string",
+          "description": "Selected clip transition preset name."
+        },
+        "brightness": {
+          "type": "number",
+          "description": "Brightness adjustment (-1.0 to 1.0)."
+        },
+        "contrast": {
+          "type": "number",
+          "description": "Contrast adjustment (0.5 to 2.0)."
+        },
+        "saturation": {
+          "type": "number",
+          "description": "Saturation adjustment (0.0 to 2.0)."
+        },
+        "overlayText": {
+          "type": "string",
+          "description": "Optional text overlay burned onto video."
+        },
+        "musicTrackName": {
+          "type": "string",
+          "description": "Optional background audio track label."
+        },
+        "sourceMediaUri": {
+          "type": "string",
+          "description": "Optional local source media URI reference."
+        },
+        "exportedFilePath": {
+          "type": "string",
+          "description": "Optional last exported output file path."
+        },
+        "subtitleCount": {
+          "type": "integer",
+          "description": "Number of subtitle cues attached to this project."
+        },
+        "chapterCount": {
+          "type": "integer",
+          "description": "Number of video chapters attached to this project."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional AI script or project notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modified timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "mode",
+        "aspectRatio",
+        "resolution",
+        "durationMs",
+        "trimStartMs",
+        "trimEndMs",
+        "filterPreset",
+        "transitionPreset",
+        "brightness",
+        "contrast",
+        "saturation",
+        "subtitleCount",
+        "chapterCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBackupSnapshot": {
+      "title": "CloudBackupSnapshot",
+      "description": "Record of a user cloud backup snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable backup label."
+        },
+        "projectCount": {
+          "type": "integer",
+          "description": "Number of projects backed up."
+        },
+        "totalDurationMs": {
+          "type": "integer",
+          "description": "Combined duration of backed up projects in milliseconds."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Device model that created the backup."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Backup creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Backup update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "projectCount",
+        "totalDurationMs",
+        "deviceName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublishRecord": {
+      "title": "PublishRecord",
+      "description": "Social publishing draft and export-share log for YouTube and Facebook.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Associated project ID."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["YOUTUBE", "YOUTUBE_SHORTS", "FACEBOOK", "FACEBOOK_REELS"],
+          "description": "Target social platform."
+        },
+        "title": {
+          "type": "string",
+          "description": "Video publish title."
+        },
+        "description": {
+          "type": "string",
+          "description": "Video publish description."
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Bounded list of up to 15 hashtags."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "UNLISTED", "PRIVATE"],
+          "description": "Intended visibility."
+        },
+        "publishStatus": {
+          "type": "string",
+          "enum": ["DRAFT", "READY", "SHARED"],
+          "description": "Current publish workflow status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "platform",
+        "title",
+        "description",
+        "hashtags",
+        "visibility",
+        "publishStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProject" },
+      "description": "User-owned cloud-backed video editing projects."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackupSnapshot" },
+      "description": "User-owned cloud backup history entries."
+    },
+    "/users/{userId}/publishRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/PublishRecord" },
+      "description": "User-owned social publishing drafts and history."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Universal AI Clip Maker",
+  "description": "All-in-one Android video editor with AI tools, gaming highlights, subtitles, voice studio, cloud backup, and social publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

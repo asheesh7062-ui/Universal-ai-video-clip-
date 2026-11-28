@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Universal AI Clip Maker</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_projects">प्रोजेक्ट्स</string>
+    <string name="nav_ai_studio">AI स्टूडियो</string>
+    <string name="nav_cloud">क्लाउड</string>
+    <string name="nav_settings">सेटिंग्स</string>
+    <string name="sign_in_google">Google से साइन इन करें</string>
+    <string name="export_channel_name">वीडियो एक्सपोर्ट</string>
+    <string name="export_channel_desc">वीडियो रेंडरिंग प्रगति और पूर्ण होने के नोटिफिकेशन</string>
+    <string name="cloud_channel_name">क्लाउड बैकअप</string>
+    <string name="cloud_channel_desc">क्लाउड प्रोजेक्ट बैकअप और सिंक नोटिफिकेशन</string>
+</resources>

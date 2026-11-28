@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Universal AI Clip Maker</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_projects">Projects</string>
+    <string name="nav_ai_studio">AI Studio</string>
+    <string name="nav_cloud">Cloud</string>
+    <string name="nav_settings">Settings</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="export_channel_name">Video Exports</string>
+    <string name="export_channel_desc">Notifications for video rendering progress and completion</string>
+    <string name="cloud_channel_name">Cloud Backup</string>
+    <string name="cloud_channel_desc">Notifications for cloud project backup and sync</string>
+</resources>
